@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Camera } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera } from 'lucide-react';
 import { CameraFramingModal } from './components/CameraFramingModal';
 import { EventViewerModal } from './components/EventViewerModal';
+import { HomeNotifications } from './components/HomeNotifications';
 import { KidSetupPanel } from './components/KidSetupPanel';
 import {
   AnalysisOverlay,
@@ -12,17 +13,23 @@ import {
 import type { AnalysisStage } from './components/Overlays';
 import { ParentSetupPanel } from './components/ParentSetupPanel';
 import { WallpaperBackground } from './components/WallpaperBackground';
+import { useWakeLock } from './hooks/useWakeLock';
 import { useWebcamMotion } from './hooks/useWebcamMotion';
 import {
   DEFAULT_SANTA_FRAMES,
   DEFAULT_SETTINGS,
   LEGACY_STORAGE_KEY,
-  SIGHTINGS_KEY,
   STORAGE_KEY,
 } from './types';
 import type { LiveCaptureRecord, SantaSettings, SightingRecord } from './types';
 import { playShutterSound } from './utils/audio';
 import { formatShortTimestamp, formatTime12h } from './utils/format';
+import {
+  clearAllSightingsRecords,
+  deleteSightingRecord,
+  loadAllSightings,
+  saveSightingRecord,
+} from './utils/sightingsStore';
 
 function loadInitialSettings(): SantaSettings {
   try {
@@ -60,19 +67,12 @@ function loadInitialSettings(): SantaSettings {
   return { ...DEFAULT_SETTINGS };
 }
 
-function loadInitialSightings(): SightingRecord[] {
-  try {
-    const raw = window.localStorage.getItem(SIGHTINGS_KEY);
-    return raw ? (JSON.parse(raw) as SightingRecord[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function App() {
   const [settings, setSettings] = useState<SantaSettings>(loadInitialSettings);
-  const [sightings, setSightings] = useState<SightingRecord[]>(loadInitialSightings);
+  const [sightings, setSightings] = useState<SightingRecord[]>([]);
   const [liveCaptures, setLiveCaptures] = useState<LiveCaptureRecord[]>([]);
+
+  const wakeLockState = useWakeLock(settings.keepScreenAwake);
 
   // Panel & modal visibility
   const [isSetupOpen, setIsSetupOpen] = useState(false);
@@ -132,12 +132,14 @@ export default function App() {
     [showToast]
   );
 
-  const persistSightings = useCallback((next: SightingRecord[]) => {
-    try {
-      window.localStorage.setItem(SIGHTINGS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore quota errors on secondary log cache
-    }
+  useEffect(() => {
+    let active = true;
+    void loadAllSightings().then((records) => {
+      if (active) setSightings(records);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const updateSettings = useCallback(
@@ -151,36 +153,30 @@ export default function App() {
     [persistSettings]
   );
 
-  const addSighting = useCallback(
-    (entry: SightingRecord) => {
-      setSightings((prev) => {
-        const next = [entry, ...prev].slice(0, 8);
-        persistSightings(next);
-        return next;
-      });
-    },
-    [persistSightings]
-  );
+  const addSighting = useCallback((entry: SightingRecord) => {
+    setSightings((prev) => {
+      const next = [entry, ...prev];
+      void saveSightingRecord(entry, next);
+      return next;
+    });
+  }, []);
 
-  const deleteSighting = useCallback(
-    (id: number) => {
-      setSightings((prev) => {
-        const next = prev.filter((item) => item.id !== id);
-        persistSightings(next);
-        return next;
-      });
-      setInspectedSighting((cur) => (cur?.id === id ? null : cur));
-    },
-    [persistSightings]
-  );
+  const deleteSighting = useCallback((id: number) => {
+    setSightings((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      void deleteSightingRecord(id, next);
+      return next;
+    });
+    setInspectedSighting((cur) => (cur?.id === id ? null : cur));
+  }, []);
 
   const clearSightings = useCallback(() => {
     setSightings([]);
     setLatestTrapSighting(null);
     setInspectedSighting(null);
-    persistSightings([]);
+    void clearAllSightingsRecords();
     showToast('Cleared sightings.');
-  }, [persistSightings, showToast]);
+  }, [showToast]);
 
   const triggerShutterEffects = useCallback(() => {
     const currentSettings = settingsRef.current;
@@ -216,9 +212,10 @@ export default function App() {
         source: sourceLabel,
       };
 
-      setLiveCaptures((prev) => [record, ...prev].slice(0, 12));
+      setLiveCaptures((prev) => [record, ...prev]);
       addSighting({
         id,
+        createdAt: id,
         time: `${dateStr}, ${timeStr}`,
         confidence: 'LIVE',
         source: sourceLabel,
@@ -242,14 +239,15 @@ export default function App() {
   }, []);
 
   const triggerCaptureSequence = useCallback(
-    (sourceLabel = 'Overnight Watch') => {
+    (sourceLabel = 'Overnight Watch', options?: { fromTimer?: boolean }) => {
       const currentSettings = settingsRef.current;
       const frames =
         currentSettings.santaFrames.length > 0
           ? currentSettings.santaFrames
           : DEFAULT_SANTA_FRAMES;
       const coverFrame = frames[Math.min(1, frames.length - 1)] ?? frames[0];
-      const { dateStr, timeStr } = formatShortTimestamp(new Date(), false);
+      const nowMs = Date.now();
+      const { dateStr, timeStr } = formatShortTimestamp(new Date(nowMs), false);
 
       setIsSetupOpen(false);
       setIsKidOpen(false);
@@ -263,7 +261,8 @@ export default function App() {
       triggerShutterEffects();
 
       const entry: SightingRecord = {
-        id: Date.now(),
+        id: nowMs,
+        createdAt: nowMs,
         time: `${dateStr}, ${timeStr}`,
         confidence: '99.4%',
         source: sourceLabel,
@@ -280,8 +279,16 @@ export default function App() {
 
       setLatestTrapSighting(entry);
       addSighting(entry);
+
+      if (
+        options?.fromTimer &&
+        currentSettings.autoReturnToLive &&
+        currentSettings.mode !== 'live'
+      ) {
+        updateSettings({ mode: 'live' });
+      }
     },
-    [addSighting, clearAnalysisTimers, triggerShutterEffects]
+    [addSighting, clearAnalysisTimers, triggerShutterEffects, updateSettings]
   );
 
   const {
@@ -363,7 +370,9 @@ export default function App() {
           lastTriggeredMinuteRef.current !== hhmm
         ) {
           lastTriggeredMinuteRef.current = hhmm;
-          triggerCaptureSequence(`Timer (${formatTime12h(currentSettings.triggerTime)})`);
+          triggerCaptureSequence(`Timer (${formatTime12h(currentSettings.triggerTime)})`, {
+            fromTimer: true,
+          });
         }
       }
     };
@@ -409,12 +418,6 @@ export default function App() {
       if (dotTimerRef.current) window.clearTimeout(dotTimerRef.current);
     };
   }, [clearAnalysisTimers]);
-
-  // Latest overnight trap event to surface as a subtle morning-after prompt
-  const morningEvent = useMemo(
-    () => sightings.find((s) => s.isTrapEvent) ?? null,
-    [sightings]
-  );
 
   const hours24 = now.getHours();
   const displayHour = hours24 % 12 || 12;
@@ -497,33 +500,11 @@ export default function App() {
           </span>
         </div>
 
-        {/* Quiet morning-after trigger card when a Santa burst has been captured */}
-        {morningEvent ? (
-          <button
-            type="button"
-            onClick={() => setInspectedSighting(morningEvent)}
-            className="mt-9 group flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#0e1311]/78 hover:bg-[#141c19]/92 backdrop-blur-md border border-[#e9a84c]/40 hover:border-[#e9a84c]/75 shadow-xl transition cursor-pointer"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#d6453a] shrink-0" />
-            <span className="text-left">
-              <span className="block text-xs sm:text-sm font-medium text-[#f2eee6]">
-                Camera caught something at{' '}
-                {morningEvent.frames?.[0]?.timestamp
-                  ? formatTime12h(morningEvent.frames[0].timestamp)
-                  : morningEvent.time}
-              </span>
-              <span className="block text-[11px] font-mono-tech text-[#e9a84c]/85">
-                {morningEvent.frames?.length ?? 1} photos saved · click to inspect
-              </span>
-            </span>
-            <ArrowRight className="w-4 h-4 text-[#e9a84c] group-hover:translate-x-0.5 transition-transform shrink-0" />
-          </button>
-        ) : (
-          <p className="mt-7 max-w-sm text-xs sm:text-sm text-[#f2eee6]/45 font-serif-festive italic pointer-events-none">
-            Leave this open tonight. If anything walks past the cookies, it&apos;ll be waiting here
-            in the morning.
-          </p>
-        )}
+        {/* Chronological notifications grouped by time period (Before Bed -> Overnight -> Morning) */}
+        <HomeNotifications
+          sightings={sightings}
+          onInspectSighting={setInspectedSighting}
+        />
       </main>
 
       {/* Camera Shutter Flash */}
@@ -608,6 +589,7 @@ export default function App() {
         onClose={() => setIsSetupOpen(false)}
         settings={settings}
         onUpdateSettings={updateSettings}
+        wakeLockState={wakeLockState}
         liveStream={liveStream}
         isWebcamActive={isWebcamActive}
         showPreviewWrap={showPreviewWrap}

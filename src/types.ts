@@ -32,6 +32,10 @@ export interface SantaSettings {
   soundEnabled: boolean;
   flashEnabled: boolean;
   dimNightMode: boolean;
+  /** Automatically switch back to Live Camera after the scheduled trap burst triggers */
+  autoReturnToLive: boolean;
+  /** Request Screen Wake Lock so the computer stays awake and unlocked overnight */
+  keepScreenAwake: boolean;
 }
 
 export interface SightingFrameSnapshot {
@@ -43,6 +47,8 @@ export interface SightingFrameSnapshot {
 
 export interface SightingRecord {
   id: number;
+  /** Wall-clock epoch milliseconds when this record was created (falls back to id for legacy entries) */
+  createdAt?: number;
   time: string;
   confidence: string;
   source: string;
@@ -180,4 +186,6 @@ export const DEFAULT_SETTINGS: SantaSettings = {
   soundEnabled: true,
   flashEnabled: true,
   dimNightMode: false,
+  autoReturnToLive: true,
+  keepScreenAwake: true,
 };

@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { Download, Eye, Trash2, X } from 'lucide-react';
 import type { LiveCaptureRecord, SightingRecord } from '../types';
+import { groupSightingsForGallery } from '../utils/grouping';
 
 export type AnalysisStage = 'hidden' | 'scanning' | 'matching' | 'confirmed';
 
@@ -180,6 +182,12 @@ export function GalleryModal({
   onDeleteSighting,
   onClearAll,
 }: GalleryModalProps) {
+  const grouped = useMemo(() => groupSightingsForGallery(sightings), [sightings]);
+  const hasMultipleDates = useMemo(
+    () => new Set(grouped.map((g) => g.dateLabel)).size > 1,
+    [grouped]
+  );
+
   if (!isOpen) return null;
 
   return (
@@ -231,63 +239,85 @@ export function GalleryModal({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4">
-              {sightings.map((s) => {
-                const count = s.frames?.length ?? 1;
-                return (
-                  <article
-                    key={s.id}
-                    className="rounded-xl overflow-hidden bg-black/35 border border-white/10 hover:border-[#e9a84c]/45 transition group"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onInspectSighting(s)}
-                      className="relative block w-full aspect-video bg-black cursor-pointer text-left"
-                    >
-                      <img
-                        src={s.image}
-                        alt={`Captured at ${s.time}`}
-                        className="w-full h-full object-cover group-hover:scale-[1.01] transition-transform duration-300"
-                      />
-                      <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 font-mono-tech text-[10px] text-[#f2eee6] uppercase tracking-wider">
-                        {s.isTrapEvent ? `${count} ${count === 1 ? 'frame' : 'frames'}` : 'Test shot'}
+            <div className="space-y-6">
+              {grouped.map((group) => (
+                <section key={group.key} className="space-y-3">
+                  <div className="flex items-baseline justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h4 className="font-serif-festive text-base text-[#f2eee6] truncate">
+                        {hasMultipleDates ? `${group.dateLabel} · ${group.label}` : group.label}
+                      </h4>
+                      <span className="text-[11px] font-mono-tech text-[#e9a84c]/85 tabular-nums whitespace-nowrap">
+                        {group.items.length} {group.items.length === 1 ? 'capture' : 'captures'}
                       </span>
-                      <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/75 text-[#e9a84c] text-[11px] font-medium opacity-90 group-hover:opacity-100">
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Inspect</span>
-                      </span>
-                    </button>
-                    <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
-                      <div className="min-w-0">
-                        <div className="font-medium text-[#f2eee6] truncate">{s.time}</div>
-                        <div className="text-[#f2eee6]/45 mt-0.5 truncate font-mono-tech text-[11px]">
-                          {s.source}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <a
-                          href={s.image}
-                          download={`santa-sighting-${s.id}.jpg`}
-                          className="p-1.5 rounded-lg bg-white/5 hover:bg-white/12 text-[#f2eee6]/70 hover:text-[#f2eee6] transition"
-                          title="Save photo"
-                          aria-label="Save photo"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteSighting(s.id)}
-                          className="p-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 text-[#f2eee6]/50 hover:text-[#f08b82] transition cursor-pointer"
-                          title="Delete photo"
-                          aria-label="Delete photo"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
                     </div>
-                  </article>
-                );
-              })}
+                    <span className="text-[11px] font-mono-tech text-[#f2eee6]/45 tabular-nums whitespace-nowrap">
+                      {group.timeRangeLabel}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4">
+                    {group.items.map((s) => {
+                      const count = s.frames?.length ?? 1;
+                      return (
+                        <article
+                          key={s.id}
+                          className="rounded-xl overflow-hidden bg-black/35 border border-white/10 hover:border-[#e9a84c]/45 transition group"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onInspectSighting(s)}
+                            className="relative block w-full aspect-video bg-black cursor-pointer text-left"
+                          >
+                            <img
+                              src={s.image}
+                              alt={`Captured at ${s.time}`}
+                              className="w-full h-full object-cover group-hover:scale-[1.01] transition-transform duration-300"
+                            />
+                            <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 font-mono-tech text-[10px] text-[#f2eee6] uppercase tracking-wider">
+                              {s.isTrapEvent
+                                ? `${count} ${count === 1 ? 'frame' : 'frames'}`
+                                : 'Motion shot'}
+                            </span>
+                            <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/75 text-[#e9a84c] text-[11px] font-medium opacity-90 group-hover:opacity-100">
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Inspect</span>
+                            </span>
+                          </button>
+                          <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-medium text-[#f2eee6] truncate">{s.time}</div>
+                              <div className="text-[#f2eee6]/45 mt-0.5 truncate font-mono-tech text-[11px]">
+                                {s.source}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <a
+                                href={s.image}
+                                download={`santa-sighting-${s.id}.jpg`}
+                                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/12 text-[#f2eee6]/70 hover:text-[#f2eee6] transition"
+                                title="Save photo"
+                                aria-label="Save photo"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteSighting(s.id)}
+                                className="p-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 text-[#f2eee6]/50 hover:text-[#f08b82] transition cursor-pointer"
+                                title="Delete photo"
+                                aria-label="Delete photo"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
         </div>

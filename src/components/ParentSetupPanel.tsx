@@ -1,4 +1,5 @@
-import { Download, Moon, Volume2, X, Zap } from 'lucide-react';
+import { Download, Monitor, Moon, RotateCcw, Volume2, X, Zap } from 'lucide-react';
+import type { WakeLockState } from '../hooks/useWakeLock';
 import type { CaptureMode, LiveCaptureRecord, SantaSettings } from '../types';
 import { formatTime12h } from '../utils/format';
 import { SantaFramesEditor } from './SantaFramesEditor';
@@ -9,6 +10,7 @@ interface ParentSetupPanelProps {
   onClose: () => void;
   settings: SantaSettings;
   onUpdateSettings: (partial: Partial<SantaSettings>) => void;
+  wakeLockState: WakeLockState;
   liveStream: MediaStream | null;
   isWebcamActive: boolean;
   showPreviewWrap: boolean;
@@ -30,6 +32,7 @@ export function ParentSetupPanel({
   onClose,
   settings,
   onUpdateSettings,
+  wakeLockState,
   liveStream,
   isWebcamActive,
   showPreviewWrap,
@@ -129,7 +132,9 @@ export function ParentSetupPanel({
           <p className="text-[11px] text-[#f2eee6]/60">
             {settings.mode === 'live'
               ? 'Real webcam photos pop up when movement crosses the box.'
-              : `At ${formatTime12h(settings.triggerTime)}, fires your ${settings.santaFrames.length}-photo burst and leaves the morning alert on screen.`}
+              : settings.autoReturnToLive
+                ? `At ${formatTime12h(settings.triggerTime)}, fires your ${settings.santaFrames.length}-photo burst and switches back to Live Camera for the morning.`
+                : `At ${formatTime12h(settings.triggerTime)}, fires your ${settings.santaFrames.length}-photo burst and leaves the morning alert on screen.`}
           </p>
         </section>
 
@@ -215,6 +220,53 @@ export function ParentSetupPanel({
                 className="w-4 h-4 accent-[#e9a84c] rounded cursor-pointer"
               />
             </label>
+
+            <div className="pt-2 border-t border-white/8 space-y-2.5">
+              <label className="flex items-start justify-between gap-3 text-xs text-[#f2eee6]/80 cursor-pointer">
+                <span className="flex items-start gap-2">
+                  <RotateCcw className="w-3.5 h-3.5 text-[#89c49e] mt-0.5 shrink-0" />
+                  <span>
+                    <span className="block text-[#f2eee6]/90">
+                      Auto-return to Live Camera after trigger
+                    </span>
+                    <span className="block text-[10px] text-[#f2eee6]/45 mt-0.5">
+                      After the burst fires, switches back to motion capture so he gets snapped
+                      when he runs down in the morning. Keep the camera switch on before bed.
+                    </span>
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoReturnToLive}
+                  onChange={(e) => onUpdateSettings({ autoReturnToLive: e.target.checked })}
+                  className="w-4 h-4 mt-0.5 accent-[#3f7d58] rounded cursor-pointer shrink-0"
+                />
+              </label>
+
+              <label className="flex items-start justify-between gap-3 text-xs text-[#f2eee6]/80 cursor-pointer">
+                <span className="flex items-start gap-2">
+                  <Monitor className="w-3.5 h-3.5 text-[#e9a84c]/85 mt-0.5 shrink-0" />
+                  <span>
+                    <span className="block text-[#f2eee6]/90">Keep screen awake overnight</span>
+                    <span className="block text-[10px] text-[#f2eee6]/45 mt-0.5">
+                      {!settings.keepScreenAwake
+                        ? 'Off — your computer may sleep or lock on its own.'
+                        : !wakeLockState.isSupported
+                          ? 'Not supported in this browser — turn off display sleep in system settings.'
+                          : wakeLockState.isActive
+                            ? 'Active — holding the display awake while this tab stays visible.'
+                            : 'Waiting for a tap or click on the page to lock awake.'}
+                    </span>
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.keepScreenAwake}
+                  onChange={(e) => onUpdateSettings({ keepScreenAwake: e.target.checked })}
+                  className="w-4 h-4 mt-0.5 accent-[#e9a84c] rounded cursor-pointer shrink-0"
+                />
+              </label>
+            </div>
           </div>
         </section>
 
