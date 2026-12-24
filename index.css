@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #090d0c;
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  color: #f2eee6;
+}
+
+.font-serif-festive {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+.font-mono-tech {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Crisp midnight winter sky warming into golden cabin-window & hearth glow */
+.wallpaper-bg {
+  background:
+    radial-gradient(ellipse 72% 38% at 50% 104%, rgba(217, 118, 44, 0.34) 0%, rgba(146, 54, 30, 0.16) 42%, transparent 74%),
+    radial-gradient(ellipse 56% 42% at 20% 24%, rgba(38, 86, 108, 0.38) 0%, transparent 70%),
+    radial-gradient(ellipse 48% 36% at 84% 16%, rgba(244, 214, 152, 0.13) 0%, transparent 64%),
+    linear-gradient(180deg, #0b1824 0%, #102431 44%, #183037 74%, #25221e 100%);
+}
+
+/* Subtle organic film grain texture */
+.film-grain {
+  background-image: radial-gradient(rgba(247, 241, 227, 0.04) 1px, transparent 0);
+  background-size: 4px 4px;
+  opacity: 0.3;
+}
+
+/* Gentle twinkle for tiny fairy lights and cabin window warmth */
+@keyframes lightTwinkle {
+  0%,
+  100% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.fairy-bulb {
+  animation: lightTwinkle var(--bulb-dur, 4s) ease-in-out infinite;
+  will-change: opacity;
+}
+
+/* Gentle rising chimney smoke */
+@keyframes smokeDrift {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px) scale(0.75);
+  }
+  25% {
+    opacity: 0.24;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -38px) scale(1.6);
+  }
+}
+
+.chimney-smoke {
+  animation: smokeDrift 7.5s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Warm hearth flicker along the bottom ridge */
+@keyframes hearthFlicker {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scaleY(1);
+  }
+  38% {
+    opacity: 0.92;
+    transform: scaleY(1.06);
+  }
+  67% {
+    opacity: 0.65;
+    transform: scaleY(0.96);
+  }
+}
+
+.hearth-glow {
+  animation: hearthFlicker 6.5s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: opacity, transform;
+}
+
+/* Twinkling stars */
+.twinkle-star {
+  position: absolute;
+  border-radius: 9999px;
+  background: #f6efe2;
+  animation: twinkle var(--twinkle-dur, 4.5s) ease-in-out infinite alternate;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+@keyframes twinkle {
+  0% {
+    opacity: 0.16;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0.88;
+    transform: scale(1.2);
+  }
+}
+
+/* Subtle analog recording / armed dot */
+@keyframes pulseDot {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.pulse-armed {
+  animation: pulseDot 2.8s ease-in-out infinite;
+}
+
+/* Gentle scanner sweep line for the live capture check */
+@keyframes scanLine {
+  0% {
+    transform: translateY(0%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+.scanner-beam-container {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: scanLine 1.35s linear infinite;
+  will-change: transform;
+}
+
+.scanner-beam {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, #e9a84c, #f2eee6, #e9a84c, transparent);
+  box-shadow: 0 0 14px 3px rgba(233, 168, 76, 0.55);
+}
+
+/* Subtle scrollbar for drawers & modals */
+.glass-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.glass-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.glass-scroll::-webkit-scrollbar-thumb {
+  background: rgba(242, 238, 230, 0.16);
+  border-radius: 9999px;
+}
+.glass-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(242, 238, 230, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hearth-glow,
+  .twinkle-star,
+  .pulse-armed,
+  .scanner-beam-container,
+  .fairy-bulb,
+  .chimney-smoke {
+    animation: none;
+  }
+}
+
+.wallpaper-noselect {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Tactile dark range inputs */
+input[type='range'] {
+  accent-color: #e9a84c;
+}

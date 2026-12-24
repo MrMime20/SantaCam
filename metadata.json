@@ -1,0 +1,6 @@
+{
+  "name": "Winter Eve — Live Wallpaper",
+  "description": "Cozy Christmas Eve live wallpaper with real webcam motion detection, scheduled Santa Eve capture mode, and sightings log.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
