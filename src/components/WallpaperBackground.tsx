@@ -4,9 +4,8 @@ interface WallpaperBackgroundProps {
   dimmed?: boolean;
 }
 
-const WALLPAPER_VIDEO_OPTIMIZED = '/assets/aistudio/wallpaper-1080p.mp4';
-const WALLPAPER_VIDEO_ORIGINAL = '/assets/aistudio/10760606-uhd_3840_2160_25fps_b1d4f265.mp4';
-const WALLPAPER_POSTER = '/assets/aistudio/wallpaper-poster.jpg';
+const WALLPAPER_VIDEO = `${import.meta.env.BASE_URL}assets/aistudio/wallpaper-1080p.mp4`;
+const WALLPAPER_POSTER = `${import.meta.env.BASE_URL}assets/aistudio/wallpaper-poster.jpg`;
 const WALLPAPER_PLAYBACK_RATE = 0.5;
 
 export function WallpaperBackground({ dimmed = false }: WallpaperBackgroundProps) {
@@ -79,8 +78,7 @@ export function WallpaperBackground({ dimmed = false }: WallpaperBackgroundProps
         className="w-full h-full object-cover"
         aria-hidden="true"
       >
-        <source src={WALLPAPER_VIDEO_OPTIMIZED} type="video/mp4" />
-        <source src={WALLPAPER_VIDEO_ORIGINAL} type="video/mp4" />
+        <source src={WALLPAPER_VIDEO} type="video/mp4" />
       </video>
 
       {/* Subtle warm vignette to keep the clock and corner text easy to read */}
